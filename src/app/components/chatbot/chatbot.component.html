@@ -1,15 +1,42 @@
 <main class="chat-shell">
   <header class="chat-header">
-    <div class="chat-title">
-      <span class="status-dot" aria-hidden="true"></span>
-      <h1>Asistente de Relevamiento</h1>
+    <div class="header-top">
+      <div class="chat-title">
+        <span class="status-dot" aria-hidden="true"></span>
+        <h1>Asistente de Instalación</h1>
+      </div>
+      <div class="header-actions">
+        @if (canGoBack()) {
+          <button type="button" class="btn-ghost" (click)="volverAtras()">← Volver</button>
+        }
+        <button type="button" class="btn-ghost" (click)="reiniciar()">Empezar de nuevo</button>
+      </div>
     </div>
-    <button type="button" class="btn-ghost" (click)="reiniciar()">Reiniciar</button>
+
+    <div class="progress-wrap" aria-label="Progreso">
+      <div class="progress-meta">
+        @if (step() === 'listo') {
+          <span>¡Consulta lista!</span>
+        } @else if (step() === 'resumen') {
+          <span>Último paso: confirmar y enviar</span>
+        } @else {
+          <span>Paso {{ stepNumber() }} de 6</span>
+        }
+        <span>{{ progressPercent() }}%</span>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill" [style.width.%]="progressPercent()"></div>
+      </div>
+    </div>
   </header>
 
   <section class="chat-feed" aria-live="polite">
     @for (msg of messages(); track $index) {
-      <div class="bubble" [class.bubble-bot]="msg.sender === 'bot'" [class.bubble-user]="msg.sender === 'user'">
+      <div
+        class="bubble"
+        [class.bubble-bot]="msg.sender === 'bot'"
+        [class.bubble-user]="msg.sender === 'user'"
+      >
         {{ msg.text }}
       </div>
     }
@@ -17,17 +44,27 @@
 
   @if (errorMsg()) {
     <div class="alert-error" role="alert">
-      {{ errorMsg() }}
+      <strong>⚠️ Ups:</strong> {{ errorMsg() }}
     </div>
   }
 
-  <section class="chat-controls" aria-label="Respuestas">
+  @if (infoNotice()) {
+    <div class="alert-info" role="status">
+      <strong>ℹ️ Aviso:</strong> {{ infoNotice() }}
+    </div>
+  }
+
+  <section class="chat-controls" aria-label="Opciones de respuesta">
     <!-- PASO 1: Propiedad -->
     @if (step() === 'propiedad') {
       <div class="options-grid">
-        @for (opt of propiedadOptions; track opt) {
-          <button type="button" class="btn-option" (click)="selectPropiedad(opt)">
-            {{ opt }}
+        @for (opt of propiedadOptions; track opt.value) {
+          <button type="button" class="btn-option-card" (click)="selectPropiedad(opt.value)">
+            <span class="opt-icon" aria-hidden="true">{{ opt.icon }}</span>
+            <span class="opt-text">
+              <strong>{{ opt.label }}</strong>
+              <small>{{ opt.hint }}</small>
+            </span>
           </button>
         }
       </div>
@@ -36,30 +73,45 @@
     <!-- PASO 2: Vehículo -->
     @if (step() === 'vehiculo') {
       <div class="options-grid">
-        @for (opt of vehiculoOptions; track opt) {
-          <button type="button" class="btn-option" (click)="selectVehiculo(opt)">
-            {{ opt }}
+        @for (opt of vehiculoOptions; track opt.value) {
+          <button type="button" class="btn-option-card" (click)="selectVehiculo(opt.value)">
+            <span class="opt-icon" aria-hidden="true">{{ opt.icon }}</span>
+            <span class="opt-text">
+              <strong>{{ opt.label }}</strong>
+              <small>{{ opt.hint }}</small>
+            </span>
           </button>
         }
       </div>
-      <form class="inline-form" (ngSubmit)="selectVehiculo(vehiculoInput)">
-        <input
-          type="text"
-          name="vehiculo"
-          [(ngModel)]="vehiculoInput"
-          placeholder="O escribí marca/modelo (ej. Corolla Cross, BYD Dolphin)"
-          autocomplete="off"
-        />
-        <button type="submit" class="btn-primary" [disabled]="!vehiculoInput.trim()">Siguiente</button>
+
+      <form class="stack-form" (ngSubmit)="selectVehiculo(vehiculoInput)">
+        <label class="field-label" for="vehiculo-input">O si sabés el modelo, escribilo acá:</label>
+        <div class="inline-form">
+          <input
+            id="vehiculo-input"
+            type="text"
+            name="vehiculo"
+            [(ngModel)]="vehiculoInput"
+            placeholder="Ej: BYD Dolphin, Corolla Cross, Volvo EX30"
+            autocomplete="off"
+          />
+          <button type="submit" class="btn-primary" [disabled]="vehiculoInput.trim().length < 2">
+            Seguir
+          </button>
+        </div>
       </form>
     }
 
     <!-- PASO 3: Cargador -->
     @if (step() === 'cargador') {
       <div class="options-grid">
-        @for (opt of cargadorOptions; track opt) {
-          <button type="button" class="btn-option" (click)="selectCargador(opt)">
-            {{ opt }}
+        @for (opt of cargadorOptions; track opt.value) {
+          <button type="button" class="btn-option-card" (click)="selectCargador(opt.value)">
+            <span class="opt-icon" aria-hidden="true">{{ opt.icon }}</span>
+            <span class="opt-text">
+              <strong>{{ opt.label }}</strong>
+              <small>{{ opt.hint }}</small>
+            </span>
           </button>
         }
       </div>
@@ -67,108 +119,194 @@
 
     <!-- PASO 4: Zona -->
     @if (step() === 'zona') {
+      <div class="chips-row">
+        @for (z of zonaRapidaOptions; track z) {
+          <button type="button" class="chip" (click)="pickZonaChip(z)">+ {{ z }}</button>
+        }
+      </div>
       <form class="inline-form" (ngSubmit)="submitZona()">
         <input
           type="text"
           name="zona"
           [(ngModel)]="zonaInput"
-          placeholder="Ej: Palermo, CABA / Tigre / Ramos Mejía"
+          placeholder="Escribí tu barrio o localidad (ej: Palermo)"
           autocomplete="address-level2"
           required
         />
-        <button type="submit" class="btn-primary" [disabled]="!zonaInput.trim()">Siguiente</button>
+        <button type="submit" class="btn-primary" [disabled]="zonaInput.trim().length < 2">
+          Seguir
+        </button>
       </form>
     }
 
     <!-- PASO 5: Nombre y comentarios -->
     @if (step() === 'contacto') {
       <form class="stack-form" (ngSubmit)="submitContacto(false)">
+        <label class="field-label" for="nombre-input">Tu nombre (opcional)</label>
         <input
+          id="nombre-input"
           type="text"
           name="nombre"
           [(ngModel)]="nombreInput"
-          placeholder="Tu nombre (opcional)"
+          placeholder="Ej: Martín"
           autocomplete="name"
         />
+
+        <label class="field-label" for="comentarios-input">¿Algún detalle extra? (opcional)</label>
         <textarea
+          id="comentarios-input"
           name="comentarios"
           [(ngModel)]="comentariosInput"
           rows="2"
-          placeholder="Distancia aprox. al tablero, piso, si hay trifásica, etc. (opcional)"
+          placeholder="Ej: El tablero está en el mismo garage / Necesito permiso del consorcio"
         ></textarea>
+
         <div class="actions-row">
-          <button type="button" class="btn-secondary" (click)="submitContacto(true)">Omitir</button>
-          <button type="submit" class="btn-primary">Continuar a fotos</button>
+          <button type="button" class="btn-secondary" (click)="submitContacto(true)">
+            Saltear este paso
+          </button>
+          <button type="submit" class="btn-primary flex-1">Ir a las fotos →</button>
         </div>
       </form>
     }
 
-    <!-- PASO 6: Fotos con compresión WebP -->
+    <!-- PASO 6: Fotos ultra-guiadas -->
     @if (step() === 'fotos') {
       <div class="upload-box">
-        <label class="file-trigger" [class.disabled]="isCompressing() || photos().length >= maxPhotos">
-          <input
-            type="file"
-            accept="image/*"
-            multiple
-            [disabled]="isCompressing() || photos().length >= maxPhotos"
-            (change)="onFilesSelected($event)"
-          />
-          @if (isCompressing()) {
-            <span>Comprimiendo a WebP...</span>
-          } @else {
-            <span>+ Sacar o elegir fotos ({{ photos().length }}/{{ maxPhotos }})</span>
-          }
-        </label>
+        <div class="guide-box">
+          <p class="guide-heading">¿Qué fotos nos sirven? (sacá las que puedas):</p>
+          <ul class="guide-list">
+            @for (g of photoGuides; track g.title) {
+              <li>
+                <span class="guide-icon" aria-hidden="true">{{ g.icon }}</span>
+                <div>
+                  <strong>{{ g.title }}</strong>
+                  <span>{{ g.desc }}</span>
+                </div>
+              </li>
+            }
+          </ul>
+        </div>
+
+        <div class="upload-buttons">
+          <label
+            class="file-trigger primary-trigger"
+            [class.disabled]="isCompressing() || photos().length >= maxPhotos"
+          >
+            <input
+              type="file"
+              accept="image/*"
+              capture="environment"
+              [disabled]="isCompressing() || photos().length >= maxPhotos"
+              (change)="onFilesSelected($event)"
+            />
+            <span>📷 Sacar foto ahora</span>
+          </label>
+
+          <label
+            class="file-trigger"
+            [class.disabled]="isCompressing() || photos().length >= maxPhotos"
+          >
+            <input
+              type="file"
+              accept="image/*"
+              multiple
+              [disabled]="isCompressing() || photos().length >= maxPhotos"
+              (change)="onFilesSelected($event)"
+            />
+            <span>🖼️ Elegir de la galería</span>
+          </label>
+        </div>
+
+        @if (isCompressing()) {
+          <p class="helper-center">⏳ Optimizando tus fotos para que carguen rápido...</p>
+        } @else {
+          <p class="helper-center">
+            Podés subir hasta {{ maxPhotos }} fotos ({{ photos().length }}/{{ maxPhotos }} cargadas).
+            Solo fotos, no videos ni PDF.
+          </p>
+        }
 
         @if (photos().length > 0) {
           <div class="photo-grid">
             @for (photo of photos(); track photo.id) {
               <div class="photo-item">
                 <img [src]="photo.previewUrl" [alt]="'Foto ' + ($index + 1)" />
-                <button
-                  type="button"
-                  class="btn-remove"
-                  (click)="removePhoto(photo.id)"
-                  aria-label="Quitar foto"
-                >
-                  ×
-                </button>
-                <div class="photo-meta">
-                  {{ compressor.formatBytes(photo.originalSize) }} →
-                  <strong>{{ compressor.formatBytes(photo.compressedSize) }}</strong>
+                <div class="photo-footer">
+                  <span class="photo-ok">✓ Lista ({{ compressor.formatBytes(photo.compressedSize) }})</span>
+                  <button
+                    type="button"
+                    class="btn-remove-text"
+                    (click)="removePhoto(photo.id)"
+                  >
+                    Quitar
+                  </button>
                 </div>
               </div>
             }
           </div>
         }
 
-        <div class="actions-row">
-          <button type="button" class="btn-primary full" [disabled]="isCompressing()" (click)="goToResumen()">
-            @if (photos().length > 0) {
-              Continuar con {{ photos().length }} foto{{ photos().length === 1 ? '' : 's' }}
-            } @else {
-              Continuar sin fotos
-            }
-          </button>
-        </div>
+        @if (confirmNoPhotos()) {
+          <div class="no-photos-box">
+            <p>
+              <strong>¿Seguimos sin fotos?</strong> Con al menos 1 foto del tablero o la cochera podemos
+              pasarte un presupuesto mucho más exacto.
+            </p>
+            <div class="actions-row">
+              <button
+                type="button"
+                class="btn-secondary"
+                (click)="confirmNoPhotos.set(false)"
+              >
+                Subir una foto
+              </button>
+              <button
+                type="button"
+                class="btn-primary flex-1"
+                (click)="goToResumen(true)"
+              >
+                Seguir sin fotos igual
+              </button>
+            </div>
+          </div>
+        } @else {
+          <div class="actions-row">
+            <button
+              type="button"
+              class="btn-primary full"
+              [disabled]="isCompressing()"
+              (click)="goToResumen(false)"
+            >
+              @if (photos().length > 0) {
+                Continuar con {{ photos().length }} foto{{ photos().length === 1 ? '' : 's' }} →
+              } @else {
+                No tengo fotos ahora, seguir igual →
+              }
+            </button>
+          </div>
+        }
       </div>
     }
 
     <!-- PASO 7: Resumen y subida a R2 -->
     @if (step() === 'resumen') {
       <div class="summary-card">
-        <div class="summary-row"><span>Propiedad</span><strong>{{ data.propiedad }}</strong></div>
-        <div class="summary-row"><span>Vehículo</span><strong>{{ data.vehiculo }}</strong></div>
+        <p class="summary-title">Revisá tus datos antes de enviar:</p>
+        <div class="summary-row"><span>Lugar</span><strong>{{ data.propiedad }}</strong></div>
+        <div class="summary-row"><span>Auto</span><strong>{{ data.vehiculo }}</strong></div>
         <div class="summary-row"><span>Cargador</span><strong>{{ data.cargador }}</strong></div>
         <div class="summary-row"><span>Zona</span><strong>{{ data.zona }}</strong></div>
         @if (data.nombre) {
           <div class="summary-row"><span>Nombre</span><strong>{{ data.nombre }}</strong></div>
         }
         @if (data.comentarios) {
-          <div class="summary-row"><span>Comentarios</span><strong>{{ data.comentarios }}</strong></div>
+          <div class="summary-row"><span>Detalles</span><strong>{{ data.comentarios }}</strong></div>
         }
-        <div class="summary-row"><span>Fotos (WebP)</span><strong>{{ photos().length }}</strong></div>
+        <div class="summary-row">
+          <span>Fotos adjuntas</span>
+          <strong>{{ photos().length }}</strong>
+        </div>
 
         <button
           type="button"
@@ -177,33 +315,53 @@
           (click)="enviarCaso()"
         >
           @if (isSubmitting()) {
-            Subiendo fotos y generando link...
+            ⏳ Guardando fotos... no cierres esta pantalla
           } @else {
-            Guardar caso y preparar WhatsApp
+            ✅ Confirmar y preparar WhatsApp
           }
         </button>
       </div>
     }
 
-    <!-- PASO 8: Listo -> Abrir WhatsApp + link al visor -->
+    <!-- PASO 8: Listo -> Abrir WhatsApp + Copiar + Visor -->
     @if (step() === 'listo') {
       <div class="done-card">
-        <p class="done-label">Link del caso generado:</p>
-        <a class="case-link" [href]="casoUrl()" target="_blank" rel="noopener noreferrer">
-          {{ casoUrl() }}
-        </a>
+        <div class="done-badge">✓ Consulta #{{ casoId() }} guardada</div>
 
         <a
-          class="btn-whatsapp full"
+          class="btn-whatsapp btn-whatsapp-lg full"
           [href]="whatsappUrl()"
           target="_blank"
           rel="noopener noreferrer"
         >
-          Enviar por WhatsApp ahora
+          📲 Abrir WhatsApp y enviar
         </a>
 
-        <button type="button" class="btn-secondary full" (click)="reiniciar()">
-          Crear otro caso de prueba
+        <p class="done-hint">
+          Se va a abrir tu WhatsApp con todo el mensaje ya escrito.
+          <strong>Solo tenés que tocar el botón Enviar ➤</strong>.
+        </p>
+
+        <div class="done-secondary-actions">
+          <a
+            class="btn-secondary flex-1"
+            [href]="casoUrl()"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            👁️ Ver mis fotos cargadas
+          </a>
+          <button type="button" class="btn-secondary flex-1" (click)="copiarMensaje()">
+            @if (copiedFeedback()) {
+              ✓ ¡Copiado!
+            } @else {
+              📋 Copiar mensaje
+            }
+          </button>
+        </div>
+
+        <button type="button" class="btn-ghost full" (click)="reiniciar()">
+          Hacer otra consulta
         </button>
       </div>
     }

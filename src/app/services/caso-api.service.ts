@@ -38,33 +38,39 @@ export class CasoApiService {
     if (!contentType.includes('application/json')) {
       throw new Error(
         res.status === 404
-          ? 'El endpoint /api/crear-caso no respondió. En local ejecutá "npm run dev:pages" (Wrangler) o desplegá en Cloudflare Pages.'
-          : `Error inesperado del servidor (HTTP ${res.status}).`
+          ? 'No pudimos conectarnos con el servidor de fotos. Intentá de nuevo en unos segundos.'
+          : `Hubo un problema al guardar tu consulta (error ${res.status}). Intentá de nuevo.`
       );
     }
 
     const json = (await res.json()) as CrearCasoResponse;
     if (!res.ok || !json.ok) {
-      throw new Error(json.error || `Error al crear el caso (HTTP ${res.status}).`);
+      throw new Error(json.error || `No pudimos guardar tu consulta (error ${res.status}).`);
     }
 
     return json;
   }
 
-  buildWhatsAppUrl(data: CasoInput, casoUrl: string, fotosCount: number): string {
+  buildWhatsAppText(data: CasoInput, casoUrl: string, fotosCount: number): string {
     const lines = [
-      'Hola! Quiero consultar por una instalación de cargador eléctrico:',
+      'Hola! Quiero consultar por la instalación de un cargador eléctrico:',
       '',
       data.nombre ? `• Nombre: ${data.nombre}` : null,
-      `• Propiedad: ${data.propiedad}`,
-      data.vehiculo ? `• Vehículo: ${data.vehiculo}` : null,
+      `• Lugar: ${data.propiedad}`,
+      data.vehiculo ? `• Auto: ${data.vehiculo}` : null,
       data.cargador ? `• Cargador: ${data.cargador}` : null,
       `• Zona: ${data.zona}`,
-      data.comentarios ? `• Comentarios: ${data.comentarios}` : null,
-      `• Fotos adjuntas (${fotosCount}): ${casoUrl}`,
+      data.comentarios ? `• Detalles: ${data.comentarios}` : null,
+      fotosCount > 0
+        ? `• Ver mis ${fotosCount} foto${fotosCount === 1 ? '' : 's'}: ${casoUrl}`
+        : `• Ver detalle de mi consulta: ${casoUrl}`,
     ].filter((line): line is string => line !== null);
 
-    const text = encodeURIComponent(lines.join('\n'));
+    return lines.join('\n');
+  }
+
+  buildWhatsAppUrl(data: CasoInput, casoUrl: string, fotosCount: number): string {
+    const text = encodeURIComponent(this.buildWhatsAppText(data, casoUrl, fotosCount));
     return `https://wa.me/${CHATBOT_CONFIG.WHATSAPP_PHONE}?text=${text}`;
   }
 }
