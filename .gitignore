@@ -1,0 +1,17 @@
+# Dependencias y build
+node_modules/
+dist/
+.angular/
+
+# Cloudflare Pages / Wrangler
+.wrangler/
+.dev.vars
+
+# Entorno y secretos
+.env
+.env.local
+.env.*.local
+
+# OS / Editor
+.DS_Store
+Thumbs.db
