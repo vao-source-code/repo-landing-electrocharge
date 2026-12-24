@@ -117,26 +117,84 @@
       </div>
     }
 
-    <!-- PASO 4: Zona -->
+    <!-- PASO 4: Zona (Buscador AMBA + fallback API Georef AR) -->
     @if (step() === 'zona') {
-      <div class="chips-row">
-        @for (z of zonaRapidaOptions; track z) {
-          <button type="button" class="chip" (click)="pickZonaChip(z)">+ {{ z }}</button>
+      <div class="zona-box">
+        <div class="chips-row" role="group" aria-label="Filtrar por zona">
+          @for (z of zonaRapidaOptions; track z) {
+            <button
+              type="button"
+              class="chip"
+              [class.chip-active]="selectedZonaGrupo() === z"
+              (click)="toggleZonaGrupo(z)"
+            >
+              {{ z }}
+            </button>
+          }
+        </div>
+
+        <form class="inline-form" (ngSubmit)="submitZona()">
+          <input
+            type="text"
+            name="zona"
+            [ngModel]="zonaInput"
+            (ngModelChange)="onZonaInputChange($event)"
+            placeholder="Escribí tu barrio o localidad (ej: Palermo, Ramos Mejía)"
+            autocomplete="off"
+            required
+          />
+          <button type="submit" class="btn-primary" [disabled]="zonaInput.trim().length < 2">
+            Seguir
+          </button>
+        </form>
+
+        @if (zonaOutOfCoverage(); as out) {
+          <div class="out-coverage-box">
+            <p>
+              <strong>📍 {{ out.label }} está fuera de nuestra zona habitual de instalación.</strong><br />
+              Hoy realizamos instalaciones en <strong>CABA y GBA</strong>, pero podés continuar igual
+              para consultar envío de cargador o disponibilidad en tu zona.
+            </p>
+            <div class="actions-row">
+              <button
+                type="button"
+                class="btn-secondary"
+                (click)="zonaOutOfCoverage.set(null); zonaInput = ''"
+              >
+                Cambiar localidad
+              </button>
+              <button
+                type="button"
+                class="btn-primary flex-1"
+                (click)="confirmOutOfCoverageZona()"
+              >
+                Continuar igual →
+              </button>
+            </div>
+          </div>
+        } @else {
+          @if (isSearchingGeoref()) {
+            <p class="helper-left">🔍 Buscando localidades en todo el país (Georef AR)...</p>
+          }
+
+          @if (zonaSuggestions().length > 0) {
+            <div class="suggestions-list" role="listbox" aria-label="Localidades sugeridas">
+              @for (item of zonaSuggestions(); track item.label) {
+                <button
+                  type="button"
+                  class="suggestion-item"
+                  (click)="selectZonaSuggestion(item)"
+                >
+                  <span>📍 {{ item.label }}</span>
+                  @if (!item.inCoverage) {
+                    <span class="badge-outside">Fuera de CABA/GBA</span>
+                  }
+                </button>
+              }
+            </div>
+          }
         }
       </div>
-      <form class="inline-form" (ngSubmit)="submitZona()">
-        <input
-          type="text"
-          name="zona"
-          [(ngModel)]="zonaInput"
-          placeholder="Escribí tu barrio o localidad (ej: Palermo)"
-          autocomplete="address-level2"
-          required
-        />
-        <button type="submit" class="btn-primary" [disabled]="zonaInput.trim().length < 2">
-          Seguir
-        </button>
-      </form>
     }
 
     <!-- PASO 5: Nombre y comentarios -->

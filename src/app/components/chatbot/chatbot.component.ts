@@ -2,11 +2,13 @@ import { CommonModule } from '@angular/common';
 import { Component, computed, OnDestroy, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CHATBOT_CONFIG } from '../../config/chatbot.config';
+import { ZONA_GRUPOS, ZonaGrupo, ZonaItem } from '../../data/zonas-amba.data';
 import { CasoApiService, CasoInput } from '../../services/caso-api.service';
 import {
   CompressedPhoto,
   ImageCompressorService,
 } from '../../services/image-compressor.service';
+import { ZonaSearchService } from '../../services/zona-search.service';
 
 export type ChatStep =
   | 'propiedad'
@@ -114,12 +116,15 @@ export class ChatbotComponent implements OnDestroy {
     },
   ];
 
-  readonly zonaRapidaOptions = [
-    'CABA',
-    'Zona Norte (GBA)',
-    'Zona Oeste (GBA)',
-    'Zona Sur (GBA)',
-  ];
+  readonly zonaRapidaOptions: ZonaGrupo[] = ZONA_GRUPOS;
+
+  // Estado del buscador de zonas (local AMBA + fallback Georef AR)
+  selectedZonaGrupo = signal<ZonaGrupo | null>(null);
+  zonaSuggestions = signal<ZonaItem[]>([]);
+  isSearchingGeoref = signal(false);
+  zonaOutOfCoverage = signal<ZonaItem | null>(null);
+  private georefTimer: ReturnType<typeof setTimeout> | null = null;
+  private georefAbort: AbortController | null = null;
 
   readonly photoGuides = [
     {
@@ -201,11 +206,13 @@ export class ChatbotComponent implements OnDestroy {
 
   constructor(
     public readonly compressor: ImageCompressorService,
-    private readonly casoApi: CasoApiService
+    private readonly casoApi: CasoApiService,
+    private readonly zonaSearch: ZonaSearchService
   ) {}
 
   ngOnDestroy(): void {
     this.revokePreviews();
+    this.cancelGeorefSearch();
   }
 
   selectPropiedad(value: string): void {
@@ -234,30 +241,128 @@ export class ChatbotComponent implements OnDestroy {
     this.clearNotices();
     this.data.cargador = value;
     this.pushUser(value);
-    this.pushBot('Paso 4: ¿En qué barrio o localidad está la cochera?');
+    this.pushBot('Paso 4: ¿En qué barrio o localidad está la cochera? Elegí tu zona o empezá a escribir.');
+    this.zonaOutOfCoverage.set(null);
+    this.updateZonaSuggestions();
     this.step.set('zona');
   }
 
-  pickZonaChip(zona: string): void {
+  toggleZonaGrupo(grupo: ZonaGrupo): void {
     this.clearNotices();
-    if (!this.zonaInput.trim()) {
-      this.zonaInput = `${zona} - `;
-    } else if (!this.zonaInput.includes(zona)) {
-      this.zonaInput = `${this.zonaInput.trim()}, ${zona}`;
+    this.zonaOutOfCoverage.set(null);
+    const next = this.selectedZonaGrupo() === grupo ? null : grupo;
+    this.selectedZonaGrupo.set(next);
+    this.updateZonaSuggestions();
+  }
+
+  onZonaInputChange(value: string): void {
+    this.zonaInput = value;
+    this.zonaOutOfCoverage.set(null);
+    this.clearNotices();
+    this.updateZonaSuggestions();
+  }
+
+  selectZonaSuggestion(item: ZonaItem): void {
+    this.clearNotices();
+    this.cancelGeorefSearch();
+
+    if (!item.inCoverage) {
+      this.zonaInput = item.label;
+      this.zonaOutOfCoverage.set(item);
+      this.zonaSuggestions.set([]);
+      return;
     }
+
+    this.zonaOutOfCoverage.set(null);
+    this.zonaInput = item.label;
+    this.confirmZonaValue(item.label, true);
+  }
+
+  confirmOutOfCoverageZona(): void {
+    const item = this.zonaOutOfCoverage();
+    if (!item) return;
+    this.zonaOutOfCoverage.set(null);
+    this.confirmZonaValue(item.label, false);
   }
 
   submitZona(): void {
     const clean = this.zonaInput.trim().replace(/-\s*$/, '').trim();
     if (clean.length < 2) {
-      this.errorMsg.set('Contanos en qué barrio o localidad es (ej: Palermo, Vicente López).');
+      this.errorMsg.set('Escribí tu barrio o localidad, o elegí uno de la lista (ej: Palermo, Vicente López).');
       return;
     }
+
+    // Si coincide exactamente con una sugerencia local o hay filtro de grupo activo, está en cobertura
+    const localMatches = this.zonaSearch.searchLocal(clean, this.selectedZonaGrupo(), 1);
+    const exactLocal =
+      localMatches.length > 0 &&
+      this.zonaSearch.normalize(localMatches[0].label).includes(this.zonaSearch.normalize(clean));
+
+    const outItem = this.zonaOutOfCoverage();
+    if (outItem && this.zonaSearch.normalize(outItem.label) === this.zonaSearch.normalize(clean)) {
+      this.confirmZonaValue(outItem.label, false);
+      return;
+    }
+
+    const label =
+      !exactLocal && this.selectedZonaGrupo()
+        ? `${clean}, ${this.selectedZonaGrupo()}`
+        : exactLocal
+          ? localMatches[0].label
+          : clean;
+
+    this.confirmZonaValue(label, exactLocal || this.selectedZonaGrupo() !== null);
+  }
+
+  private confirmZonaValue(label: string, inCoverage: boolean): void {
     this.clearNotices();
-    this.data.zona = clean;
-    this.pushUser(clean);
+    this.cancelGeorefSearch();
+    const finalZona = inCoverage ? label : `${label} [Fuera de zona]`;
+    this.data.zona = finalZona;
+    this.pushUser(finalZona);
     this.pushBot('Paso 5: ¿Cómo te llamás? Si querés, podés sumar algún detalle (ambos son opcionales).');
     this.step.set('contacto');
+  }
+
+  private updateZonaSuggestions(): void {
+    this.cancelGeorefSearch();
+    const query = this.zonaInput.trim();
+    const grupo = this.selectedZonaGrupo();
+    const local = this.zonaSearch.searchLocal(query, grupo, 8);
+    this.zonaSuggestions.set(local);
+
+    // Si escribió >= 3 letras y hay pocas coincidencias en CABA/GBA, consultamos la API pública Georef AR
+    if (query.length >= 3 && local.length < 3 && !grupo) {
+      this.isSearchingGeoref.set(true);
+      this.georefTimer = setTimeout(async () => {
+        const controller = new AbortController();
+        this.georefAbort = controller;
+        const remote = await this.zonaSearch.searchGeoref(query, controller.signal);
+        if (controller.signal.aborted) return;
+
+        this.isSearchingGeoref.set(false);
+        if (remote.length > 0) {
+          const existingKeys = new Set(local.map((l) => this.zonaSearch.normalize(l.label)));
+          const merged = [
+            ...local,
+            ...remote.filter((r) => !existingKeys.has(this.zonaSearch.normalize(r.label))),
+          ].slice(0, 8);
+          this.zonaSuggestions.set(merged);
+        }
+      }, 350);
+    }
+  }
+
+  private cancelGeorefSearch(): void {
+    if (this.georefTimer) {
+      clearTimeout(this.georefTimer);
+      this.georefTimer = null;
+    }
+    if (this.georefAbort) {
+      this.georefAbort.abort();
+      this.georefAbort = null;
+    }
+    this.isSearchingGeoref.set(false);
   }
 
   submitContacto(skip = false): void {
@@ -449,6 +554,10 @@ export class ChatbotComponent implements OnDestroy {
     this.copiedFeedback.set(false);
     this.vehiculoInput = '';
     this.zonaInput = '';
+    this.selectedZonaGrupo.set(null);
+    this.zonaSuggestions.set([]);
+    this.zonaOutOfCoverage.set(null);
+    this.cancelGeorefSearch();
     this.nombreInput = '';
     this.comentariosInput = '';
     this.data = {
