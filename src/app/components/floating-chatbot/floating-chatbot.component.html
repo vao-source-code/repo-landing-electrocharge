@@ -1,0 +1,35 @@
+@if (!isHiddenRoute()) {
+  @if (widget.isOpen()) {
+    <div class="widget-backdrop" (click)="widget.close()" aria-hidden="true"></div>
+  }
+
+  @if (hasMounted()) {
+    <aside
+      class="widget-panel"
+      [class.is-open]="widget.isOpen()"
+      [attr.aria-hidden]="!widget.isOpen()"
+      role="dialog"
+      aria-label="Asistente de instalación"
+    >
+      <app-chatbot mode="widget" (closeRequested)="widget.close()" />
+    </aside>
+  }
+
+  <button
+    type="button"
+    class="fab-button"
+    [class.fab-open]="widget.isOpen()"
+    (click)="widget.toggle()"
+    [attr.aria-expanded]="widget.isOpen()"
+    [attr.aria-label]="widget.isOpen() ? 'Cerrar asistente' : 'Abrir asistente de cotización'"
+  >
+    @if (widget.isOpen()) {
+      <span class="fab-icon" aria-hidden="true">✕</span>
+      <span class="fab-label">Cerrar</span>
+    } @else {
+      <span class="fab-dot" aria-hidden="true"></span>
+      <span class="fab-icon" aria-hidden="true">💬</span>
+      <span class="fab-label">Cotizar instalación</span>
+    }
+  </button>
+}

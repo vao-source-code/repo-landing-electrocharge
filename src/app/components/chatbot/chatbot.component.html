@@ -1,15 +1,30 @@
-<main class="chat-shell">
+<div class="chat-shell" [class.is-widget]="mode === 'widget'">
   <header class="chat-header">
     <div class="header-top">
       <div class="chat-title">
         <span class="status-dot" aria-hidden="true"></span>
-        <h1>Asistente de Instalación</h1>
+        @if (mode === 'page') {
+          <h1>Asistente de Instalación</h1>
+        } @else {
+          <h2>Asistente de Instalación</h2>
+        }
       </div>
       <div class="header-actions">
         @if (canGoBack()) {
           <button type="button" class="btn-ghost" (click)="volverAtras()">← Volver</button>
         }
-        <button type="button" class="btn-ghost" (click)="reiniciar()">Empezar de nuevo</button>
+        <button type="button" class="btn-ghost" (click)="reiniciar()">Reiniciar</button>
+        @if (mode === 'widget') {
+          <button
+            type="button"
+            class="btn-close-widget"
+            (click)="closeRequested.emit()"
+            aria-label="Cerrar asistente"
+            title="Cerrar"
+          >
+            ✕
+          </button>
+        }
       </div>
     </div>
 
@@ -29,6 +44,8 @@
       </div>
     </div>
   </header>
+
+  <div class="chat-body" #chatBody>
 
   <section class="chat-feed" aria-live="polite">
     @for (msg of messages(); track $index) {
@@ -424,4 +441,5 @@
       </div>
     }
   </section>
-</main>
+  </div>
+</div>

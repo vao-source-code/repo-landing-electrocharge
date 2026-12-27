@@ -1,5 +1,15 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, OnDestroy, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  ElementRef,
+  EventEmitter,
+  Input,
+  OnDestroy,
+  Output,
+  signal,
+  ViewChild,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CHATBOT_CONFIG } from '../../config/chatbot.config';
 import { ZONA_GRUPOS, ZonaGrupo, ZonaItem } from '../../data/zonas-amba.data';
@@ -51,6 +61,11 @@ const STEP_ORDER: ChatStep[] = [
   styleUrl: './chatbot.component.css',
 })
 export class ChatbotComponent implements OnDestroy {
+  @Input() mode: 'page' | 'widget' = 'page';
+  @Output() closeRequested = new EventEmitter<void>();
+
+  @ViewChild('chatBody') private chatBodyRef?: ElementRef<HTMLElement>;
+
   readonly maxPhotos = CHATBOT_CONFIG.MAX_PHOTOS;
 
   readonly propiedadOptions: StepOption[] = [
@@ -598,7 +613,12 @@ export class ChatbotComponent implements OnDestroy {
 
   private scrollToBottom(): void {
     setTimeout(() => {
-      window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+      if (this.mode === 'widget' && this.chatBodyRef?.nativeElement) {
+        const el = this.chatBodyRef.nativeElement;
+        el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+      } else {
+        window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+      }
     }, 60);
   }
 
