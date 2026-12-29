@@ -1,15 +1,24 @@
 :root {
-  --bg: #0b1120;
-  --surface: #111827;
-  --surface-2: #1e293b;
-  --border: #263244;
+  /* Paleta oficial ElectroCharge AR (sincronizada con video-bateria/src/guion.json) */
+  --bg: #060b14;
+  --surface: #0e1726;
+  --surface-2: #162235;
+  --border: #1e293b;
   --text: #f8fafc;
   --text-muted: #94a3b8;
-  --accent: #38bdf8;
-  --accent-dark: #0284c7;
-  --whatsapp: #25d366;
-  --whatsapp-dark: #16a34a;
-  --danger: #ef4444;
+
+  --primary: #00f5a0;
+  --primary-hover: #2bffb4;
+  --primary-ink: #060b14;
+  --secondary: #00d9f5;
+
+  --accent: var(--primary);
+  --accent-dark: #00c885;
+  --whatsapp: #00f5a0;
+  --whatsapp-dark: #00c885;
+  --warning: #ff5a5f;
+  --amber: #ffb800;
+  --danger: #ff5a5f;
   --radius: 14px;
 }
 

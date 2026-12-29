@@ -51,9 +51,9 @@ function renderNotFound(id: string): Response {
   <meta name="robots" content="noindex, nofollow" />
   <title>Caso no encontrado</title>
   <style>
-    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #0f172a; color: #f8fafc; display: grid; place-items: center; min-height: 100vh; padding: 24px; }
-    .card { max-width: 420px; width: 100%; background: #1e293b; border: 1px solid #334155; border-radius: 16px; padding: 24px; text-align: center; }
-    a { display: inline-block; margin-top: 16px; color: #38bdf8; text-decoration: none; font-weight: 600; }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #060b14; color: #f8fafc; display: grid; place-items: center; min-height: 100vh; padding: 24px; }
+    .card { max-width: 420px; width: 100%; background: #0e1726; border: 1px solid #1e293b; border-radius: 16px; padding: 24px; text-align: center; }
+    a { display: inline-block; margin-top: 16px; color: #00f5a0; text-decoration: none; font-weight: 600; }
   </style>
 </head>
 <body>
@@ -136,23 +136,23 @@ export const onRequestGet: PagesFunction<Env> = async ({ params, env }) => {
   <style>
     :root { color-scheme: dark; }
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #0b1120; color: #f1f5f9; line-height: 1.5; }
+    body { margin: 0; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #060b14; color: #f8fafc; line-height: 1.5; }
     .wrap { max-width: 820px; margin: 0 auto; padding: 20px 16px 48px; }
     header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; border-bottom: 1px solid #1e293b; padding-bottom: 14px; margin-bottom: 20px; }
     header h1 { margin: 0; font-size: 1.25rem; font-weight: 700; }
-    .badge { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85rem; background: #1e293b; color: #38bdf8; padding: 4px 10px; border-radius: 999px; border: 1px solid #334155; }
+    .badge { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85rem; background: rgba(0, 245, 160, 0.12); color: #00f5a0; padding: 4px 10px; border-radius: 999px; border: 1px solid rgba(0, 245, 160, 0.35); }
     .date { color: #94a3b8; font-size: 0.85rem; width: 100%; }
-    .card { background: #111827; border: 1px solid #1e293b; border-radius: 14px; padding: 16px; margin-bottom: 20px; }
+    .card { background: #0e1726; border: 1px solid #1e293b; border-radius: 14px; padding: 16px; margin-bottom: 20px; }
     .row { display: grid; grid-template-columns: 130px 1fr; gap: 10px; padding: 8px 0; border-bottom: 1px solid #1e293b; }
     .row:last-child { border-bottom: 0; }
     .label { color: #94a3b8; font-size: 0.85rem; font-weight: 600; }
     .value { color: #f8fafc; font-size: 0.95rem; word-break: break-word; }
-    h2 { font-size: 1rem; margin: 0 0 12px; color: #cbd5e1; }
+    h2 { font-size: 1rem; margin: 0 0 12px; color: #00d9f5; }
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
-    .photo-card { margin: 0; background: #111827; border: 1px solid #1e293b; border-radius: 12px; overflow: hidden; }
+    .photo-card { margin: 0; background: #0e1726; border: 1px solid #1e293b; border-radius: 12px; overflow: hidden; }
     .photo-card img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: #020617; cursor: zoom-in; }
     .photo-card figcaption { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; font-size: 0.8rem; color: #94a3b8; }
-    .photo-card figcaption a { color: #38bdf8; text-decoration: none; }
+    .photo-card figcaption a { color: #00f5a0; text-decoration: none; }
     .empty { color: #94a3b8; font-size: 0.95rem; }
     .lightbox { position: fixed; inset: 0; background: rgba(2, 6, 23, 0.92); display: none; place-items: center; padding: 16px; z-index: 50; cursor: zoom-out; }
     .lightbox.open { display: grid; }

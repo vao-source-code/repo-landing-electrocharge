@@ -49,9 +49,9 @@ import { ChatbotWidgetService } from '../../services/chatbot-widget.service';
     .pill {
       font-size: 0.78rem;
       font-weight: 700;
-      color: var(--accent);
-      background: rgba(56, 189, 248, 0.12);
-      border: 1px solid rgba(56, 189, 248, 0.3);
+      color: var(--primary);
+      background: rgba(0, 245, 160, 0.1);
+      border: 1px solid rgba(0, 245, 160, 0.32);
       padding: 4px 10px;
       border-radius: 999px;
     }
@@ -90,8 +90,8 @@ import { ChatbotWidgetService } from '../../services/chatbot-widget.service';
 
     .btn-open {
       border: 0;
-      background: var(--accent);
-      color: #082f49;
+      background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+      color: var(--primary-ink);
     }
 
     .btn-link {

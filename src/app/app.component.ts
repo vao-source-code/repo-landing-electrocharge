@@ -28,7 +28,7 @@ import { FloatingChatbotComponent } from './components/floating-chatbot/floating
       top: 0;
       z-index: 40;
       height: 58px;
-      background: rgba(11, 17, 32, 0.9);
+      background: rgba(6, 11, 20, 0.92);
       backdrop-filter: blur(8px);
       border-bottom: 1px solid var(--border);
     }
