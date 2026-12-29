@@ -612,14 +612,16 @@ export class ChatbotComponent implements OnDestroy {
   }
 
   private scrollToBottom(): void {
-    setTimeout(() => {
-      if (this.mode === 'widget' && this.chatBodyRef?.nativeElement) {
-        const el = this.chatBodyRef.nativeElement;
-        el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
-      } else {
-        window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
-      }
-    }, 60);
+    requestAnimationFrame(() => {
+      setTimeout(() => {
+        if (this.mode === 'widget' && this.chatBodyRef?.nativeElement) {
+          const el = this.chatBodyRef.nativeElement;
+          el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+        } else {
+          window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+        }
+      }, 80);
+    });
   }
 
   private revokePreviews(): void {

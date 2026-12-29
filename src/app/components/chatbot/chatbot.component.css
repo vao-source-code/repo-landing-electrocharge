@@ -1,3 +1,7 @@
+:host {
+  display: block;
+}
+
 .chat-shell {
   max-width: 580px;
   min-height: calc(100dvh - 58px);
@@ -12,9 +16,11 @@
   max-width: none;
   min-height: 0;
   height: 100%;
+  flex: 1;
   margin: 0;
   padding: 0;
   gap: 0;
+  overflow: hidden;
 }
 
 .chat-header {
@@ -36,12 +42,21 @@
   flex-direction: column;
   gap: 14px;
   flex: 1;
+  min-height: 0;
 }
 
 .chat-shell.is-widget .chat-body {
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
-  padding: 14px 14px 20px;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  padding: 14px 14px 24px;
   overscroll-behavior: contain;
+}
+
+.chat-shell.is-widget .chat-feed {
+  flex: 0 0 auto;
 }
 
 .header-top {

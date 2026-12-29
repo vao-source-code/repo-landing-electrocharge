@@ -27,6 +27,15 @@
   animation: widget-in 0.18s ease-out;
 }
 
+.widget-panel app-chatbot {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
 .fab-button {
   position: fixed;
   right: 20px;
