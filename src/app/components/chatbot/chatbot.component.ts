@@ -13,7 +13,7 @@ import {
 import { FormsModule } from '@angular/forms';
 import { CHATBOT_CONFIG } from '../../config/chatbot.config';
 import { ZONA_GRUPOS, ZonaGrupo, ZonaItem } from '../../data/zonas-amba.data';
-import { CasoApiService, CasoInput } from '../../services/caso-api.service';
+import { CasoApiService, CasoInput, MotivoKey } from '../../services/caso-api.service';
 import {
   CompressedPhoto,
   ImageCompressorService,
@@ -21,7 +21,11 @@ import {
 import { ZonaSearchService } from '../../services/zona-search.service';
 
 export type ChatStep =
+  | 'motivo'
   | 'propiedad'
+  | 'detalle_lugar'
+  | 'problema'
+  | 'tipo_consulta'
   | 'vehiculo'
   | 'cargador'
   | 'zona'
@@ -37,21 +41,30 @@ interface StepOption {
   value: string;
 }
 
+interface MotivoOption extends StepOption {
+  key: MotivoKey;
+}
+
 interface ChatMessage {
   sender: 'bot' | 'user';
   text: string;
 }
 
-const STEP_ORDER: ChatStep[] = [
-  'propiedad',
-  'vehiculo',
-  'cargador',
-  'zona',
-  'contacto',
-  'fotos',
-  'resumen',
-  'listo',
-];
+const PATH_STEPS: Record<MotivoKey, ChatStep[]> = {
+  instalar: [
+    'motivo',
+    'propiedad',
+    'detalle_lugar',
+    'vehiculo',
+    'cargador',
+    'zona',
+    'contacto',
+    'fotos',
+  ],
+  comprar: ['motivo', 'vehiculo', 'zona', 'contacto'],
+  revision: ['motivo', 'problema', 'zona', 'contacto', 'fotos'],
+  consulta: ['motivo', 'tipo_consulta', 'zona', 'contacto'],
+};
 
 @Component({
   selector: 'app-chatbot',
@@ -67,6 +80,37 @@ export class ChatbotComponent implements OnDestroy {
   @ViewChild('chatBody') private chatBodyRef?: ElementRef<HTMLElement>;
 
   readonly maxPhotos = CHATBOT_CONFIG.MAX_PHOTOS;
+
+  readonly motivoOptions: MotivoOption[] = [
+    {
+      key: 'instalar',
+      icon: '🔌',
+      label: 'Instalar un cargador',
+      hint: 'En casa, edificio o empresa (con fotos para cotizar)',
+      value: 'Instalar un cargador',
+    },
+    {
+      key: 'comprar',
+      icon: '🛒',
+      label: 'Comprar un cargador',
+      hint: 'Solo el equipo (sin instalación / envíos al país)',
+      value: 'Comprar un cargador',
+    },
+    {
+      key: 'revision',
+      icon: '🔧',
+      label: 'Revisión o problema técnico',
+      hint: 'Ya tengo cargador y falla, carga lento o salta la térmica',
+      value: 'Revisión o problema técnico',
+    },
+    {
+      key: 'consulta',
+      icon: '🏢',
+      label: 'Empresas, consorcios o duda rápida',
+      hint: 'Varias cocheras, presupuestos o asesoramiento puntual',
+      value: 'Empresas, consorcios o consulta rápida',
+    },
+  ];
 
   readonly propiedadOptions: StepOption[] = [
     {
@@ -86,6 +130,102 @@ export class ChatbotComponent implements OnDestroy {
       label: 'Empresa o local',
       hint: 'Cochera comercial o flota',
       value: 'Empresa / Cochera comercial',
+    },
+  ];
+
+  readonly consorcioOptions: StepOption[] = [
+    {
+      icon: '✅',
+      label: 'Ya tengo permiso del consorcio',
+      hint: 'Solo falta cotizar e instalar',
+      value: 'Edificio: ya tiene permiso del consorcio',
+    },
+    {
+      icon: '📄',
+      label: 'Necesito presupuesto / nota técnica para presentar',
+      hint: 'Para que lo apruebe la administración',
+      value: 'Edificio: necesita nota técnica / presupuesto para consorcio',
+    },
+    {
+      icon: '🤔',
+      label: 'Todavía no consulté / No sé cómo se hace',
+      hint: 'Te orientamos con el paso a paso',
+      value: 'Edificio: aún no consultó al consorcio',
+    },
+  ];
+
+  readonly distanciaTableroOptions: StepOption[] = [
+    {
+      icon: '📏',
+      label: 'Al lado (menos de 5 metros)',
+      hint: 'El tablero está en el mismo garage o pared cercana',
+      value: 'Tablero a menos de 5 metros',
+    },
+    {
+      icon: '🚶',
+      label: 'Cerca (entre 5 y 15 metros)',
+      hint: 'Hay que tirar cable por pared o cañería',
+      value: 'Tablero entre 5 y 15 metros',
+    },
+    {
+      icon: '🏗️',
+      label: 'Lejos (más de 15 metros o en otro piso)',
+      hint: 'Recorrido largo o entre niveles',
+      value: 'Tablero a más de 15 metros / otro piso',
+    },
+    {
+      icon: '🤷',
+      label: 'No sé / prefiero mostrarlo en fotos',
+      hint: 'No hace falta medirlo exacto ahora',
+      value: 'Distancia al tablero: no sabe (ver fotos)',
+    },
+  ];
+
+  readonly problemaOptions: StepOption[] = [
+    {
+      icon: '⚡',
+      label: 'Salta la térmica o el disyuntor',
+      hint: 'Se corta la luz cuando enchufás el auto',
+      value: 'Problema: salta la térmica o disyuntor',
+    },
+    {
+      icon: '🐢',
+      label: 'Carga muy lento',
+      hint: 'Tarda mucho más de lo esperado',
+      value: 'Problema: carga muy lento',
+    },
+    {
+      icon: '🔴',
+      label: 'Marca error o no enciende',
+      hint: 'Luz roja, falla de puesta a tierra o no arranca',
+      value: 'Problema: error en equipo / no enciende',
+    },
+    {
+      icon: '🛠️',
+      label: 'Adecuar o revisar una instalación existente',
+      hint: 'Querés chequear seguridad o cambiar protecciones',
+      value: 'Revisión / adecuación de instalación existente',
+    },
+  ];
+
+  readonly tipoConsultaOptions: StepOption[] = [
+    {
+      icon: '🏢',
+      label: 'Administración de consorcio / Edificio',
+      hint: 'Pre-instalación o cargadores para varias cocheras',
+      value: 'Consorcio / Edificio (varias cocheras)',
+    },
+    {
+      icon: '🏭',
+      label: 'Empresa, flota o estacionamiento',
+      hint: 'Proyecto comercial o múltiples puntos de carga',
+      value: 'Empresa / Estacionamiento / Flota',
+    },
+    {
+      icon: '💬',
+      label: 'Tengo una duda puntual',
+      hint: 'Asesoramiento rápido antes de decidir',
+      value: 'Consulta puntual / Asesoramiento',
     },
   ];
 
@@ -141,7 +281,7 @@ export class ChatbotComponent implements OnDestroy {
   private georefTimer: ReturnType<typeof setTimeout> | null = null;
   private georefAbort: AbortController | null = null;
 
-  readonly photoGuides = [
+  readonly photoGuidesInstalar = [
     {
       icon: '⚡',
       title: '1. El tablero eléctrico',
@@ -159,38 +299,82 @@ export class ChatbotComponent implements OnDestroy {
     },
   ];
 
-  step = signal<ChatStep>('propiedad');
+  readonly photoGuidesRevision = [
+    {
+      icon: '🔌',
+      title: '1. El cargador o la luz de error',
+      desc: 'Una foto del equipo enchufado o donde se vea la marca/modelo.',
+    },
+    {
+      icon: '⚡',
+      title: '2. El tablero eléctrico',
+      desc: 'La caja de térmicas/disyuntor que alimenta el cargador.',
+    },
+  ];
+
+  step = signal<ChatStep>('motivo');
+  private stepHistory: ChatStep[] = [];
+  motivoKey = signal<MotivoKey | null>(null);
+
+  readonly totalSteps = computed(() => {
+    const key = this.motivoKey();
+    return key ? PATH_STEPS[key].length : 4;
+  });
 
   readonly stepNumber = computed(() => {
-    const idx = STEP_ORDER.indexOf(this.step());
-    return Math.min(idx + 1, 6);
+    const key = this.motivoKey();
+    const current = this.step();
+    if (!key) return 1;
+    const steps = PATH_STEPS[key];
+    const idx = steps.indexOf(current);
+    if (idx === -1) return steps.length;
+    return idx + 1;
   });
 
   readonly progressPercent = computed(() => {
-    const idx = STEP_ORDER.indexOf(this.step());
-    if (this.step() === 'resumen' || this.step() === 'listo') return 100;
-    return Math.round(((idx + 1) / 6) * 100);
+    const s = this.step();
+    if (s === 'resumen' || s === 'listo') return 100;
+    return Math.round((this.stepNumber() / this.totalSteps()) * 100);
   });
 
   readonly canGoBack = computed(() => {
-    const s = this.step();
-    return s !== 'propiedad' && s !== 'listo' && !this.isSubmitting();
+    return this.stepHistory.length > 0 && this.step() !== 'listo' && !this.isSubmitting();
+  });
+
+  readonly isEdificio = computed(() => {
+    return this.data.propiedad.toLowerCase().includes('edificio');
+  });
+
+  readonly isShippingPath = computed(() => this.motivoKey() === 'comprar');
+
+  readonly activePhotoGuides = computed(() => {
+    return this.motivoKey() === 'revision'
+      ? this.photoGuidesRevision
+      : this.photoGuidesInstalar;
+  });
+
+  readonly requiresR2 = computed(() => {
+    const key = this.motivoKey();
+    return key === 'instalar' || key === 'revision' || this.photos().length > 0;
   });
 
   messages = signal<ChatMessage[]>([
     {
       sender: 'bot',
-      text: '¡Hola! En menos de 1 minuto te ayudo a armar tu consulta con fotos para pasártela lista por WhatsApp.',
+      text: '¡Hola! Te hago unas preguntas muy rápidas para pasarte todo armado a WhatsApp.',
     },
     {
       sender: 'bot',
-      text: 'Paso 1: ¿Dónde querés instalar el cargador?',
+      text: '¿En qué te podemos ayudar hoy?',
     },
   ]);
 
   // Datos capturados
   data: CasoInput = {
+    motivoKey: null,
+    motivo: '',
     propiedad: '',
+    detalleTecnico: '',
     vehiculo: '',
     cargador: '',
     zona: '',
@@ -230,12 +414,73 @@ export class ChatbotComponent implements OnDestroy {
     this.cancelGeorefSearch();
   }
 
+  get escapeWhatsAppUrl(): string {
+    return this.casoApi.buildEscapeWhatsAppUrl(this.data);
+  }
+
+  selectMotivo(opt: MotivoOption): void {
+    this.clearNotices();
+    this.motivoKey.set(opt.key);
+    this.data.motivoKey = opt.key;
+    this.data.motivo = opt.value;
+    this.pushUser(opt.label);
+
+    if (opt.key === 'instalar') {
+      this.pushBot('Perfecto. ¿Dónde querés instalar el cargador?');
+      this.advanceTo('propiedad');
+    } else if (opt.key === 'comprar') {
+      this.pushBot('¡Genial! ¿Para qué auto sería el cargador? (Elegí una opción o escribí el modelo)');
+      this.advanceTo('vehiculo');
+    } else if (opt.key === 'revision') {
+      this.pushBot('Contame qué problema estás teniendo con el cargador o la instalación:');
+      this.advanceTo('problema');
+    } else {
+      this.pushBot('¿Qué tipo de consulta querés hacernos?');
+      this.advanceTo('tipo_consulta');
+    }
+  }
+
   selectPropiedad(value: string): void {
     this.clearNotices();
     this.data.propiedad = value;
     this.pushUser(value);
-    this.pushBot('Paso 2: ¿Qué tipo de auto vas a cargar? (O escribí el modelo abajo)');
-    this.step.set('vehiculo');
+
+    if (value.toLowerCase().includes('edificio')) {
+      this.pushBot('En edificios suele influir el permiso del consorcio. ¿Cómo está ese tema hoy?');
+    } else {
+      this.pushBot(
+        '¿A qué distancia aprox. está la caja de térmicas (tablero) de donde estacionás el auto?'
+      );
+    }
+    this.advanceTo('detalle_lugar');
+  }
+
+  selectDetalleLugar(value: string): void {
+    this.clearNotices();
+    this.data.detalleTecnico = value;
+    this.pushUser(value);
+    this.pushBot('¿Qué tipo de auto vas a cargar? (O escribí el modelo abajo)');
+    this.advanceTo('vehiculo');
+  }
+
+  selectProblema(value: string): void {
+    this.clearNotices();
+    this.data.detalleTecnico = value;
+    this.pushUser(value);
+    this.pushBot('¿En qué barrio o localidad está instalado el cargador?');
+    this.zonaOutOfCoverage.set(null);
+    this.updateZonaSuggestions();
+    this.advanceTo('zona');
+  }
+
+  selectTipoConsulta(value: string): void {
+    this.clearNotices();
+    this.data.propiedad = value;
+    this.pushUser(value);
+    this.pushBot('¿En qué barrio o localidad sería?');
+    this.zonaOutOfCoverage.set(null);
+    this.updateZonaSuggestions();
+    this.advanceTo('zona');
   }
 
   selectVehiculo(value: string): void {
@@ -248,18 +493,26 @@ export class ChatbotComponent implements OnDestroy {
     this.data.vehiculo = clean;
     this.vehiculoInput = clean;
     this.pushUser(clean);
-    this.pushBot('Paso 3: ¿Ya tenés el cargador o necesitás comprarlo también?');
-    this.step.set('cargador');
+
+    if (this.motivoKey() === 'comprar') {
+      this.pushBot('¿En qué localidad o provincia estás? (Para coordinar retiro o envío)');
+      this.zonaOutOfCoverage.set(null);
+      this.updateZonaSuggestions();
+      this.advanceTo('zona');
+    } else {
+      this.pushBot('¿Ya tenés el cargador o necesitás comprarlo también?');
+      this.advanceTo('cargador');
+    }
   }
 
   selectCargador(value: string): void {
     this.clearNotices();
     this.data.cargador = value;
     this.pushUser(value);
-    this.pushBot('Paso 4: ¿En qué barrio o localidad está la cochera? Elegí tu zona o empezá a escribir.');
+    this.pushBot('¿En qué barrio o localidad está la cochera? Elegí tu zona o empezá a escribir.');
     this.zonaOutOfCoverage.set(null);
     this.updateZonaSuggestions();
-    this.step.set('zona');
+    this.advanceTo('zona');
   }
 
   toggleZonaGrupo(grupo: ZonaGrupo): void {
@@ -281,10 +534,12 @@ export class ChatbotComponent implements OnDestroy {
     this.clearNotices();
     this.cancelGeorefSearch();
 
-    if (!item.inCoverage) {
+    // En "Comprar cargador" hacemos envíos a todo el país: no mostramos aviso fuera de cobertura
+    if (!item.inCoverage && !this.isShippingPath()) {
       this.zonaInput = item.label;
       this.zonaOutOfCoverage.set(item);
       this.zonaSuggestions.set([]);
+      this.scrollToBottom();
       return;
     }
 
@@ -303,11 +558,12 @@ export class ChatbotComponent implements OnDestroy {
   submitZona(): void {
     const clean = this.zonaInput.trim().replace(/-\s*$/, '').trim();
     if (clean.length < 2) {
-      this.errorMsg.set('Escribí tu barrio o localidad, o elegí uno de la lista (ej: Palermo, Vicente López).');
+      this.errorMsg.set(
+        'Escribí tu barrio o localidad, o elegí uno de la lista (ej: Palermo, Vicente López).'
+      );
       return;
     }
 
-    // Si coincide exactamente con una sugerencia local o hay filtro de grupo activo, está en cobertura
     const localMatches = this.zonaSearch.searchLocal(clean, this.selectedZonaGrupo(), 1);
     const exactLocal =
       localMatches.length > 0 &&
@@ -326,7 +582,8 @@ export class ChatbotComponent implements OnDestroy {
           ? localMatches[0].label
           : clean;
 
-    this.confirmZonaValue(label, exactLocal || this.selectedZonaGrupo() !== null);
+    const inCoverage = this.isShippingPath() || exactLocal || this.selectedZonaGrupo() !== null;
+    this.confirmZonaValue(label, inCoverage);
   }
 
   private confirmZonaValue(label: string, inCoverage: boolean): void {
@@ -335,49 +592,15 @@ export class ChatbotComponent implements OnDestroy {
     const finalZona = inCoverage ? label : `${label} [Fuera de zona]`;
     this.data.zona = finalZona;
     this.pushUser(finalZona);
-    this.pushBot('Paso 5: ¿Cómo te llamás? Si querés, podés sumar algún detalle (ambos son opcionales).');
-    this.step.set('contacto');
-  }
 
-  private updateZonaSuggestions(): void {
-    this.cancelGeorefSearch();
-    const query = this.zonaInput.trim();
-    const grupo = this.selectedZonaGrupo();
-    const local = this.zonaSearch.searchLocal(query, grupo, 8);
-    this.zonaSuggestions.set(local);
-
-    // Si escribió >= 3 letras y hay pocas coincidencias en CABA/GBA, consultamos la API pública Georef AR
-    if (query.length >= 3 && local.length < 3 && !grupo) {
-      this.isSearchingGeoref.set(true);
-      this.georefTimer = setTimeout(async () => {
-        const controller = new AbortController();
-        this.georefAbort = controller;
-        const remote = await this.zonaSearch.searchGeoref(query, controller.signal);
-        if (controller.signal.aborted) return;
-
-        this.isSearchingGeoref.set(false);
-        if (remote.length > 0) {
-          const existingKeys = new Set(local.map((l) => this.zonaSearch.normalize(l.label)));
-          const merged = [
-            ...local,
-            ...remote.filter((r) => !existingKeys.has(this.zonaSearch.normalize(r.label))),
-          ].slice(0, 8);
-          this.zonaSuggestions.set(merged);
-        }
-      }, 350);
+    if (this.motivoKey() === 'consulta') {
+      this.pushBot('¿Cómo te llamás y qué nos querés consultar? (Contanos en pocas palabras)');
+    } else {
+      this.pushBot(
+        '¿Cómo te llamás? Si querés, podés sumar algún detalle extra (ambos son opcionales).'
+      );
     }
-  }
-
-  private cancelGeorefSearch(): void {
-    if (this.georefTimer) {
-      clearTimeout(this.georefTimer);
-      this.georefTimer = null;
-    }
-    if (this.georefAbort) {
-      this.georefAbort.abort();
-      this.georefAbort = null;
-    }
-    this.isSearchingGeoref.set(false);
+    this.advanceTo('contacto');
   }
 
   submitContacto(skip = false): void {
@@ -392,11 +615,20 @@ export class ChatbotComponent implements OnDestroy {
 
     const summary = [this.data.nombre, this.data.comentarios].filter(Boolean).join(' — ');
     this.pushUser(summary || 'Sin comentarios adicionales');
-    this.pushBot(
-      'Paso 6 (último): Sacá o elegí 1 a 3 fotos del lugar. No hace falta que sean perfectas, con que se vea el tablero y la cochera ya nos alcanza.'
-    );
-    this.confirmNoPhotos.set(false);
-    this.step.set('fotos');
+
+    const key = this.motivoKey();
+    if (key === 'instalar' || key === 'revision') {
+      this.pushBot(
+        key === 'revision'
+          ? 'Último paso (opcional): si podés, sacale una foto al cargador/error y al tablero eléctrico para diagnosticarlo más rápido.'
+          : 'Último paso: sacá o elegí 1 a 3 fotos del lugar. No hace falta que sean perfectas, con el tablero y la cochera ya nos alcanza.'
+      );
+      this.confirmNoPhotos.set(false);
+      this.advanceTo('fotos');
+    } else {
+      this.pushBot('¡Listo! Revisá el resumen y tocá el botón verde para abrir WhatsApp.');
+      this.advanceTo('resumen');
+    }
   }
 
   async onFilesSelected(event: Event): Promise<void> {
@@ -456,6 +688,7 @@ export class ChatbotComponent implements OnDestroy {
 
       if (newlyCompressed.length > 0) {
         this.photos.set([...current, ...newlyCompressed]);
+        this.scrollToBottom();
       }
 
       if (notices.length > 0) {
@@ -484,8 +717,9 @@ export class ChatbotComponent implements OnDestroy {
     this.clearNotices();
     const count = this.photos().length;
 
-    if (count === 0 && !forceWithoutPhotos) {
+    if (count === 0 && !forceWithoutPhotos && this.motivoKey() === 'instalar') {
       this.confirmNoPhotos.set(true);
+      this.scrollToBottom();
       return;
     }
 
@@ -495,8 +729,10 @@ export class ChatbotComponent implements OnDestroy {
         ? `${count} foto${count === 1 ? '' : 's'} cargada${count === 1 ? '' : 's'}`
         : 'Continuar sin fotos por ahora'
     );
-    this.pushBot('¡Genial! Revisá que los datos estén bien y tocá el botón verde para preparar tu WhatsApp.');
-    this.step.set('resumen');
+    this.pushBot(
+      '¡Genial! Revisá que los datos estén bien y tocá el botón verde para preparar tu WhatsApp.'
+    );
+    this.advanceTo('resumen');
   }
 
   volverAtras(): void {
@@ -504,19 +740,35 @@ export class ChatbotComponent implements OnDestroy {
     this.clearNotices();
     this.confirmNoPhotos.set(false);
 
-    const currentIdx = STEP_ORDER.indexOf(this.step());
-    if (currentIdx <= 0) return;
+    const prevStep = this.stepHistory.pop();
+    if (!prevStep) return;
 
-    const prevStep = STEP_ORDER[currentIdx - 1];
+    if (prevStep === 'motivo') {
+      this.motivoKey.set(null);
+      this.data.motivoKey = null;
+      this.data.motivo = '';
+    }
 
-    // Quita el último par (respuesta del usuario + siguiente pregunta del bot)
     this.messages.update((msgs) => (msgs.length > 2 ? msgs.slice(0, -2) : msgs));
     this.step.set(prevStep);
+    this.scrollToBottom();
   }
 
   async enviarCaso(): Promise<void> {
     if (this.isSubmitting()) return;
     this.clearNotices();
+
+    // Caminos rápidos sin fotos (comprar / consulta): abrimos WhatsApp directo sin gastar escritura en R2
+    if (!this.requiresR2()) {
+      this.casoId.set(null);
+      this.casoUrl.set(null);
+      this.whatsappText.set(this.casoApi.buildWhatsAppText(this.data, null, 0));
+      this.whatsappUrl.set(this.casoApi.buildWhatsAppUrl(this.data, null, 0));
+      this.pushBot('¡Listo! Tocá el botón verde de abajo para abrir WhatsApp y enviar tu consulta.');
+      this.advanceTo('listo');
+      return;
+    }
+
     this.isSubmitting.set(true);
 
     try {
@@ -533,7 +785,7 @@ export class ChatbotComponent implements OnDestroy {
       this.pushBot(
         '¡Listo! Ya guardamos tu consulta. Tocá el botón verde de abajo para abrir WhatsApp y enviarla.'
       );
-      this.step.set('listo');
+      this.advanceTo('listo');
     } catch (err) {
       this.errorMsg.set(
         err instanceof Error
@@ -553,7 +805,9 @@ export class ChatbotComponent implements OnDestroy {
       this.copiedFeedback.set(true);
       setTimeout(() => this.copiedFeedback.set(false), 2500);
     } catch {
-      this.infoNotice.set('No pudimos copiar automático, pero podés usar el botón verde de WhatsApp.');
+      this.infoNotice.set(
+        'No pudimos copiar automático, pero podés usar el botón verde de WhatsApp.'
+      );
     }
   }
 
@@ -562,6 +816,8 @@ export class ChatbotComponent implements OnDestroy {
     this.photos.set([]);
     this.clearNotices();
     this.confirmNoPhotos.set(false);
+    this.stepHistory = [];
+    this.motivoKey.set(null);
     this.casoId.set(null);
     this.casoUrl.set(null);
     this.whatsappUrl.set(null);
@@ -576,7 +832,10 @@ export class ChatbotComponent implements OnDestroy {
     this.nombreInput = '';
     this.comentariosInput = '';
     this.data = {
+      motivoKey: null,
+      motivo: '',
       propiedad: '',
+      detalleTecnico: '',
       vehiculo: '',
       cargador: '',
       zona: '',
@@ -586,14 +845,60 @@ export class ChatbotComponent implements OnDestroy {
     this.messages.set([
       {
         sender: 'bot',
-        text: '¡Hola! En menos de 1 minuto te ayudo a armar tu consulta con fotos para pasártela lista por WhatsApp.',
+        text: '¡Hola! Te hago unas preguntas muy rápidas para pasarte todo armado a WhatsApp.',
       },
       {
         sender: 'bot',
-        text: 'Paso 1: ¿Dónde querés instalar el cargador?',
+        text: '¿En qué te podemos ayudar hoy?',
       },
     ]);
-    this.step.set('propiedad');
+    this.step.set('motivo');
+  }
+
+  private advanceTo(nextStep: ChatStep): void {
+    this.stepHistory.push(this.step());
+    this.step.set(nextStep);
+    this.scrollToBottom();
+  }
+
+  private updateZonaSuggestions(): void {
+    this.cancelGeorefSearch();
+    const query = this.zonaInput.trim();
+    const grupo = this.selectedZonaGrupo();
+    const local = this.zonaSearch.searchLocal(query, grupo, 8);
+    this.zonaSuggestions.set(local);
+
+    if (query.length >= 3 && local.length < 3 && !grupo) {
+      this.isSearchingGeoref.set(true);
+      this.georefTimer = setTimeout(async () => {
+        const controller = new AbortController();
+        this.georefAbort = controller;
+        const remote = await this.zonaSearch.searchGeoref(query, controller.signal);
+        if (controller.signal.aborted) return;
+
+        this.isSearchingGeoref.set(false);
+        if (remote.length > 0) {
+          const existingKeys = new Set(local.map((l) => this.zonaSearch.normalize(l.label)));
+          const merged = [
+            ...local,
+            ...remote.filter((r) => !existingKeys.has(this.zonaSearch.normalize(r.label))),
+          ].slice(0, 8);
+          this.zonaSuggestions.set(merged);
+        }
+      }, 350);
+    }
+  }
+
+  private cancelGeorefSearch(): void {
+    if (this.georefTimer) {
+      clearTimeout(this.georefTimer);
+      this.georefTimer = null;
+    }
+    if (this.georefAbort) {
+      this.georefAbort.abort();
+      this.georefAbort = null;
+    }
+    this.isSearchingGeoref.set(false);
   }
 
   private clearNotices(): void {

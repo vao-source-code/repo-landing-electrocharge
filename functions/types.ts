@@ -9,10 +9,12 @@ export interface CasoFotoMeta {
 }
 
 export interface CasoPayload {
+  motivo?: string;
   nombre?: string;
-  propiedad: string;
-  vehiculo: string;
-  cargador: string;
+  propiedad?: string;
+  detalleTecnico?: string;
+  vehiculo?: string;
+  cargador?: string;
   zona: string;
   comentarios?: string;
 }

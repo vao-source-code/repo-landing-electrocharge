@@ -87,8 +87,10 @@ export const onRequestGet: PagesFunction<Env> = async ({ params, env }) => {
   const meta = (await metaObj.json()) as CasoMetadata;
 
   const rows = [
+    meta.motivo ? ['Motivo', meta.motivo] : null,
     meta.nombre ? ['Cliente', meta.nombre] : null,
-    ['Propiedad', meta.propiedad],
+    meta.propiedad ? ['Lugar / Tipo', meta.propiedad] : null,
+    meta.detalleTecnico ? ['Detalle técnico', meta.detalleTecnico] : null,
     meta.vehiculo ? ['Vehículo', meta.vehiculo] : null,
     meta.cargador ? ['Cargador', meta.cargador] : null,
     ['Zona / Barrio', meta.zona],

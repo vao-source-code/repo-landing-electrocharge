@@ -71,16 +71,18 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       return jsonResponse({ ok: false, error: 'Payload JSON inválido.' }, 400);
     }
 
+    const motivo = sanitizeText(parsed.motivo, 120) || 'Instalación de cargador';
     const propiedad = sanitizeText(parsed.propiedad, 120);
+    const detalleTecnico = sanitizeText(parsed.detalleTecnico, 200);
     const vehiculo = sanitizeText(parsed.vehiculo, 160);
     const cargador = sanitizeText(parsed.cargador, 120);
     const zona = sanitizeText(parsed.zona, 160);
     const nombre = sanitizeText(parsed.nombre, 120);
     const comentarios = sanitizeText(parsed.comentarios, 800);
 
-    if (!propiedad || !zona) {
+    if (!zona) {
       return jsonResponse(
-        { ok: false, error: 'Completá al menos tipo de propiedad y zona.' },
+        { ok: false, error: 'Completá al menos la zona o localidad.' },
         400
       );
     }
@@ -150,8 +152,10 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     const metadata: CasoMetadata = {
       id,
       createdAt: new Date().toISOString(),
+      motivo,
       nombre,
       propiedad,
+      detalleTecnico,
       vehiculo,
       cargador,
       zona,
