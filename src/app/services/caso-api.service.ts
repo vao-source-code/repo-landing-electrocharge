@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { CHATBOT_CONFIG } from '../config/chatbot.config';
 import { CompressedPhoto } from './image-compressor.service';
 
-export type MotivoKey = 'instalar' | 'comprar' | 'revision' | 'consulta';
+export type MotivoKey = 'instalar' | 'revision' | 'consulta';
 
 export interface CasoInput {
   motivoKey: MotivoKey | null;
@@ -71,7 +71,6 @@ export class CasoApiService {
   buildWhatsAppText(data: CasoInput, casoUrl: string | null, fotosCount: number): string {
     const headerByMotivo: Record<MotivoKey, string> = {
       instalar: 'Hola! Quiero consultar por la instalación de un cargador eléctrico:',
-      comprar: 'Hola! Quiero consultar para comprar un cargador eléctrico:',
       revision: 'Hola! Necesito revisión técnica por un problema con un cargador:',
       consulta: 'Hola! Quiero hacer una consulta por cargadores eléctricos:',
     };

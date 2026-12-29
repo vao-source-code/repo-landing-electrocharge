@@ -262,7 +262,7 @@
                     (click)="selectZonaSuggestion(item)"
                   >
                     <span>📍 {{ item.label }}</span>
-                    @if (!item.inCoverage && !isShippingPath()) {
+                    @if (!item.inCoverage) {
                       <span class="badge-outside">Fuera de CABA/GBA</span>
                     }
                   </button>

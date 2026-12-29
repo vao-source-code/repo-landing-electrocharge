@@ -61,7 +61,6 @@ const PATH_STEPS: Record<MotivoKey, ChatStep[]> = {
     'contacto',
     'fotos',
   ],
-  comprar: ['motivo', 'vehiculo', 'zona', 'contacto'],
   revision: ['motivo', 'problema', 'zona', 'contacto', 'fotos'],
   consulta: ['motivo', 'tipo_consulta', 'zona', 'contacto'],
 };
@@ -88,13 +87,6 @@ export class ChatbotComponent implements OnDestroy {
       label: 'Instalar un cargador',
       hint: 'En casa, edificio o empresa (con fotos para cotizar)',
       value: 'Instalar un cargador',
-    },
-    {
-      key: 'comprar',
-      icon: '🛒',
-      label: 'Comprar un cargador',
-      hint: 'Solo el equipo (sin instalación / envíos al país)',
-      value: 'Comprar un cargador',
     },
     {
       key: 'revision',
@@ -345,8 +337,6 @@ export class ChatbotComponent implements OnDestroy {
     return this.data.propiedad.toLowerCase().includes('edificio');
   });
 
-  readonly isShippingPath = computed(() => this.motivoKey() === 'comprar');
-
   readonly activePhotoGuides = computed(() => {
     return this.motivoKey() === 'revision'
       ? this.photoGuidesRevision
@@ -428,9 +418,6 @@ export class ChatbotComponent implements OnDestroy {
     if (opt.key === 'instalar') {
       this.pushBot('Perfecto. ¿Dónde querés instalar el cargador?');
       this.advanceTo('propiedad');
-    } else if (opt.key === 'comprar') {
-      this.pushBot('¡Genial! ¿Para qué auto sería el cargador? (Elegí una opción o escribí el modelo)');
-      this.advanceTo('vehiculo');
     } else if (opt.key === 'revision') {
       this.pushBot('Contame qué problema estás teniendo con el cargador o la instalación:');
       this.advanceTo('problema');
@@ -493,16 +480,8 @@ export class ChatbotComponent implements OnDestroy {
     this.data.vehiculo = clean;
     this.vehiculoInput = clean;
     this.pushUser(clean);
-
-    if (this.motivoKey() === 'comprar') {
-      this.pushBot('¿En qué localidad o provincia estás? (Para coordinar retiro o envío)');
-      this.zonaOutOfCoverage.set(null);
-      this.updateZonaSuggestions();
-      this.advanceTo('zona');
-    } else {
-      this.pushBot('¿Ya tenés el cargador o necesitás comprarlo también?');
-      this.advanceTo('cargador');
-    }
+    this.pushBot('¿Ya tenés el cargador o necesitás comprarlo también?');
+    this.advanceTo('cargador');
   }
 
   selectCargador(value: string): void {
@@ -534,8 +513,7 @@ export class ChatbotComponent implements OnDestroy {
     this.clearNotices();
     this.cancelGeorefSearch();
 
-    // En "Comprar cargador" hacemos envíos a todo el país: no mostramos aviso fuera de cobertura
-    if (!item.inCoverage && !this.isShippingPath()) {
+    if (!item.inCoverage) {
       this.zonaInput = item.label;
       this.zonaOutOfCoverage.set(item);
       this.zonaSuggestions.set([]);
@@ -582,7 +560,7 @@ export class ChatbotComponent implements OnDestroy {
           ? localMatches[0].label
           : clean;
 
-    const inCoverage = this.isShippingPath() || exactLocal || this.selectedZonaGrupo() !== null;
+    const inCoverage = exactLocal || this.selectedZonaGrupo() !== null;
     this.confirmZonaValue(label, inCoverage);
   }
 
